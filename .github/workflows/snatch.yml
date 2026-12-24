@@ -1,0 +1,86 @@
+name: oci-snatch
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: oci-snatch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  snatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Prepare OCI credentials and config
+        env:
+          OCI_API_KEY_PEM: ${{ secrets.OCI_API_KEY_PEM }}
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+          SUBNET_OCID: ${{ secrets.SUBNET_OCID }}
+          COMPARTMENT_OCID: ${{ secrets.COMPARTMENT_OCID }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: |
+          mkdir -p ~/.oci
+          chmod 700 ~/.oci
+
+          printf '%s\n' "$OCI_API_KEY_PEM" > ~/.oci/oci_api_key.pem
+          chmod 600 ~/.oci/oci_api_key.pem
+
+          cat > ~/.oci/config <<CONF
+          [DEFAULT]
+          user=$OCI_USER_OCID
+          fingerprint=$OCI_FINGERPRINT
+          tenancy=$OCI_TENANCY_OCID
+          region=$OCI_REGION
+          key_file=$HOME/.oci/oci_api_key.pem
+          CONF
+          chmod 600 ~/.oci/config
+
+          printf '%s\n' "$SSH_PUBLIC_KEY" > "$RUNNER_TEMP/ssh_pub_key.pub"
+
+          cat > config.env <<ENV
+          SUBNET_ID=$SUBNET_OCID
+          SSH_PUBLIC_KEY_FILE=$RUNNER_TEMP/ssh_pub_key.pub
+          COMPARTMENT_ID=$COMPARTMENT_OCID
+          DISPLAY_NAME=tusitiomex-web
+          OCPUS=2
+          MEMORY_GB=12
+          BOOT_VOLUME_GB=50
+          INTERVAL_SECONDS=120
+          RATE_LIMIT_SLEEP_SECONDS=300
+          OCI_CONFIG_FILE=$HOME/.oci/config
+          OCI_PROFILE=DEFAULT
+          TG_BOT_TOKEN=$TG_BOT_TOKEN
+          TG_CHAT_ID=$TG_CHAT_ID
+          ENV
+
+      - name: Run snatch loop
+        run: |
+          for i in 1 2 3 4; do
+            echo "Attempt round $i/4"
+            uv run python snatch.py --once
+            if [ -f snatched.json ] && grep -q '"status": "created"' snatched.json; then
+              cat snatched.json
+              exit 0
+            fi
+            if [ "$i" -lt 4 ]; then
+              sleep 60
+            fi
+          done
