@@ -251,6 +251,14 @@ def main():
         log("Dry run OK. Nothing was launched.")
         return 0
 
+    instances = compute.list_instances(
+        cfg["compartment_id"], display_name=cfg["display_name"]
+    ).data
+    for inst in instances:
+        if inst.lifecycle_state not in ("TERMINATED", "TERMINATING"):
+            log(f"Instance '{cfg['display_name']}' already exists ({inst.id}, {inst.lifecycle_state}); nothing to do.")
+            return 0
+
     attempt = 0
     while True:
         for ad in ads:
