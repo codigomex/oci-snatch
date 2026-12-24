@@ -198,6 +198,8 @@ def main():
     ))
     parser.add_argument("--dry-run", action="store_true",
                         help="validate config and print what would be launched, then exit")
+    parser.add_argument("--once", action="store_true",
+                    help="try each availability domain once and exit")
     args = parser.parse_args()
 
     file_cfg = load_env_file(args.config)
@@ -298,6 +300,9 @@ def main():
                     log(f"[{ad}] {exc.status} {exc.code}: {message}. Stopping.")
                     return 1
             time.sleep(5)
+        if args.once:
+            log("Single pass done, no capacity.")
+            return 0
         log(f"Full round done, no capacity anywhere. Sleeping {cfg['interval']}s")
         time.sleep(cfg["interval"])
 
