@@ -30,6 +30,10 @@ import time
 import urllib.request
 from datetime import datetime
 
+if args.once:
+    log(f"[{ad}] rate limited (429), exiting single pass")
+    return 0
+
 try:
     import oci
     from oci.core import ComputeClient

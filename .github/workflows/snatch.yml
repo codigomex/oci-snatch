@@ -73,7 +73,7 @@ jobs:
 
       - name: Run snatch loop
         run: |
-          for i in 1 2 3 4; do
+          for i in 1 2; do
             echo "Attempt round $i/4"
             uv run python snatch.py --once
             if [ -f snatched.json ] && grep -q '"status": "created"' snatched.json; then
@@ -81,6 +81,6 @@ jobs:
               exit 0
             fi
             if [ "$i" -lt 4 ]; then
-              sleep 60
+              sleep 30
             fi
           done
