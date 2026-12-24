@@ -30,10 +30,6 @@ import time
 import urllib.request
 from datetime import datetime
 
-if args.once:
-    log(f"[{ad}] rate limited (429), exiting single pass")
-    return 0
-
 try:
     import oci
     from oci.core import ComputeClient
@@ -290,6 +286,9 @@ def main():
                     return 1
                 message = (exc.message or "")
                 if exc.status == 429:
+                    if args.once:
+                        log(f"[{ad}] rate limited (429), exiting single pass")
+                        return 0
                     log(f"[{ad}] rate limited (429), sleeping "
                         f"{cfg['rate_limit_sleep']}s")
                     time.sleep(cfg["rate_limit_sleep"])
